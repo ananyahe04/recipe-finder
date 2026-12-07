@@ -1,4 +1,3 @@
-console.log("script.js loaded");
 
 const searchInput = document.getElementById("searchInput");
 const searchBtn = document.getElementById("searchBtn");
@@ -6,8 +5,8 @@ const results = document.getElementById("results");
 const message = document.getElementById("message");
 
 // Search for meals by name
-async function searchMeals(query) {
-  query = query.trim();
+async function searchMeals(query) {      // async means it can wait for the slow loading process , query is a parameter passed in this function
+  query = query.trim();                  // .trim() function removes extra spaces from user entered text.   
 
   if (query === "") {
     message.textContent = "Please type a recipe name.";
@@ -20,11 +19,11 @@ async function searchMeals(query) {
 
   const q = encodeURIComponent(query);
 
-  try {
-    // Search by name AND by main ingredient at the same time
+  try {                                                               // try and catch are keywords.
+    // Search by name AND by main ingredient at the same time. 
     const [nameRes, ingRes] = await Promise.all([
-      fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${q}`),
-      fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${q}`),
+      fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${q}`), // searches by name.
+      fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${q}`), // searches by ingredients.
     ]);
 
     const nameData = await nameRes.json();
