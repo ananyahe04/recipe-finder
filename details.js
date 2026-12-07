@@ -1,115 +1,177 @@
-console.log("details.js loaded");
+// ---------- Recipe cards + details popup ----------
+const MEAL_API = "https://www.themealdb.com/api/json/v1/1/";
+const DRINK_API = "https://www.thecocktaildb.com/api/json/v1/1/";
 
-const modal = document.getElementById("modal");
-const modalContent = document.getElementById("modalContent");
-const closeModal = document.getElementById("closeModal");
-const favoritesBox = document.getElementById("favorites");
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
 
-// Open popup and show full recipe
-async function showMeal(id) {
-  modal.classList.remove("hidden");
-  modalContent.innerHTML = "<p>Loading...</p>";
+// Turns a meal or drink from either API into one simple shape
+function normalizeItem(item, api) {
+  if (api === "drink") {
+    return { id: item.idDrink, name: item.strDrink, thumb: item.strDrinkThumb, api: "drink" };
+  }
+  return { id: item.idMeal, name: item.strMeal, thumb: item.strMealThumb, api: "meal" };
+}
 
-  try {
-    const res = await fetch(
-      `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
-    );
-    const data = await res.json();
-    const meal = data.meals[0];
+function createRecipeCard(recipe, options) {
+  const opts = options || {};
+  const card = el("div", null, "card");
+  card.tabIndex = 0;
+  card.setAttribute("role", "button");
+  card.setAttribute("aria-label", "View recipe: " + recipe.name);
 
-    // Collect ingredients (API gives strIngredient1 to strIngredient20)
-    let ingredients = "";
-    for (let i = 1; i <= 20; i++) {
-      const ing = meal["strIngredient" + i];
-      const measure = meal["strMeasure" + i];
-      if (ing && ing.trim() !== "") {
-        ingredients += `<li>${measure} ${ing}</li>`;
-      }
-    }
+  const img = document.createElement("img");
+  img.src = recipe.thumb;
+  img.alt = recipe.name;
+  img.loading = "lazy";
+  card.appendChild(img);
 
-    const favText = isFavorite(meal.idMeal) ? "Remove from Favorites" : "Add to Favorites";
-    const favClass = isFavorite(meal.idMeal) ? "fav-btn active" : "fav-btn";
+  const body = el("div", null, "card-body");
+  body.appendChild(el("h3", recipe.name));
+  card.appendChild(body);
 
-    modalContent.innerHTML = `
-      <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
-      <h2>${meal.strMeal}</h2>
-      <p><strong>Category:</strong> ${meal.strCategory} | <strong>Cuisine:</strong> ${meal.strArea}</p>
-      <button class="${favClass}" id="favBtn">${favText}</button>
-      <h3>Ingredients</h3>
-      <ul>${ingredients}</ul>
-      <h3>Instructions</h3>
-      <p style="white-space: pre-line;">${meal.strInstructions}</p>
-    `;
-
-    // Heart button: add or remove favorite
-    document.getElementById("favBtn").addEventListener("click", () => {
-      if (isFavorite(meal.idMeal)) {
-        removeFavorite(meal.idMeal);
-      } else {
-        saveFavorite(meal.idMeal);
-      }
-      showMeal(meal.idMeal); // refresh the popup button
-      loadFavorites();       // refresh the favorites section
+  if (opts.removable) {
+    const remove = el("button", "♥", "card-remove");
+    remove.title = "Remove from favorites";
+    remove.setAttribute("aria-label", "Remove " + recipe.name + " from favorites");
+    remove.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFavorite(recipe);
     });
-  } catch (error) {
-    modalContent.innerHTML = "<p>Could not load recipe. Check your internet.</p>";
-    console.log(error);
+    card.appendChild(remove);
   }
+
+  card.addEventListener("click", () => openDetails(recipe));
+  card.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openDetails(recipe);
+    }
+  });
+  return card;
 }
 
-// Show saved favorites in the My Favorites section
-async function loadFavorites() {
-  const favs = getFavorites();
+async function fetchFull(id, api) {
+  const base = api === "drink" ? DRINK_API : MEAL_API;
+  const res = await fetch(base + "lookup.php?i=" + encodeURIComponent(id));
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const data = await res.json();
+  const list = api === "drink" ? data.drinks : data.meals;
+  return Array.isArray(list) ? list[0] : null;
+}
 
-  if (favs.length === 0) {
-    favoritesBox.innerHTML = "<p>No favorites yet. Open a recipe and add one!</p>";
-    return;
-  }
-
-  favoritesBox.innerHTML = "<p>Loading...</p>";
+async function openDetails(stub) {
+  const modal = byId("modal");
+  const box = byId("modalContent");
+  box.innerHTML = "";
+  box.appendChild(el("p", "Loading recipe…", "modal-loading"));
+  modal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
 
   try {
-    const meals = await Promise.all(
-      favs.map(async (id) => {
-        const res = await fetch(
-          `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
-        );
-        const data = await res.json();
-        return data.meals[0];
-      })
-    );
-
-    favoritesBox.innerHTML = meals
-      .map(
-        (meal) => `
-        <div class="card" onclick="showMeal(${meal.idMeal})">
-          <img src="${meal.strMealThumb}" alt="${meal.strMeal}">
-          <h3>${meal.strMeal}</h3>
-        </div>`
-      )
-      .join("");
-  } catch (error) {
-    favoritesBox.innerHTML = "<p>Could not load favorites.</p>";
-    console.log(error);
+    const item = await fetchFull(stub.id, stub.api);
+    if (!item) throw new Error("Recipe not found");
+    renderDetails(item, stub.api);
+  } catch (e) {
+    box.innerHTML = "";
+    box.appendChild(el("p", "Sorry, we couldn't load this recipe. Please try again.", "modal-loading"));
   }
 }
 
-// Close the popup (X button, clicking outside, or Escape key)
-closeModal.addEventListener("click", () => {
-  modal.classList.add("hidden");
-});
+function updateFavButton(btn, recipe) {
+  const fav = isFavorite(recipe);
+  btn.textContent = fav ? "♥ Remove from Favorites" : "♡ Add to Favorites";
+  btn.classList.toggle("active", fav);
+}
 
-modal.addEventListener("click", (e) => {
-  if (e.target === modal) {
-    modal.classList.add("hidden");
+function renderDetails(item, api) {
+  const box = byId("modalContent");
+  box.innerHTML = "";
+
+  const recipe = normalizeItem(item, api);
+
+  const img = document.createElement("img");
+  img.className = "modal-img";
+  img.src = recipe.thumb;
+  img.alt = recipe.name;
+  box.appendChild(img);
+
+  const body = el("div", null, "modal-body");
+  body.appendChild(el("h2", recipe.name));
+
+  // Info chips
+  const chips = el("div", null, "chips");
+  const tags = api === "drink"
+    ? [item.strCategory, item.strAlcoholic, item.strGlass]
+    : [item.strCategory, item.strArea];
+  tags.filter(Boolean).forEach((t) => chips.appendChild(el("span", t, "chip")));
+  body.appendChild(chips);
+
+  // Add / remove favorite
+  const favBtn = el("button", "", "fav-btn");
+  updateFavButton(favBtn, recipe);
+  favBtn.addEventListener("click", () => {
+    toggleFavorite(recipe);
+    updateFavButton(favBtn, recipe);
+  });
+  body.appendChild(favBtn);
+
+  // Ingredients + instructions
+  const cols = el("div", null, "detail-cols");
+
+  const ingCol = el("div");
+  ingCol.appendChild(el("h3", "Ingredients"));
+  const ul = document.createElement("ul");
+  for (let i = 1; i <= 20; i++) {
+    const ing = item["strIngredient" + i];
+    const measure = item["strMeasure" + i];
+    if (ing && ing.trim()) {
+      const text = ((measure || "").trim() + " " + ing.trim()).trim();
+      ul.appendChild(el("li", text));
+    }
   }
-});
+  ingCol.appendChild(ul);
+  cols.appendChild(ingCol);
 
+  const insCol = el("div");
+  insCol.appendChild(el("h3", "Instructions"));
+  (item.strInstructions || "No instructions available.")
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .forEach((line) => insCol.appendChild(el("p", line)));
+  cols.appendChild(insCol);
+  body.appendChild(cols);
+
+  // Extra links
+  const links = el("div", null, "detail-links");
+  [["▶ Watch on YouTube", item.strYoutube], ["Original source", item.strSource]].forEach(([label, url]) => {
+    if (url && /^https?:\/\//.test(url)) {
+      const a = el("a", label);
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      links.appendChild(a);
+    }
+  });
+  if (links.children.length) body.appendChild(links);
+
+  box.appendChild(body);
+}
+
+function closeDetails() {
+  byId("modal").classList.add("hidden");
+  document.body.classList.remove("modal-open");
+}
+
+byId("closeModal").addEventListener("click", closeDetails);
+byId("modal").addEventListener("click", (e) => {
+  if (e.target === byId("modal")) closeDetails();
+});
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    modal.classList.add("hidden");
-  }
+  if (e.key === "Escape") closeDetails();
 });
-
-// Load favorites when the page opens
-loadFavorites();

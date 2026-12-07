@@ -3,47 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recipe Finder</title>
+  <title>RecipeFinder</title>
+
+  <!-- FAVICON: stew in a pot emoji -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍲%3C/text%3E%3C/svg%3E">
+
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Josefin+Sans:ital,wght@0,100..700;1,100..700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="no-scroll">
+
+  <!-- INTRO (short, subtle fade; plays on load and when the title is clicked) -->
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-logo">🍲</div>
+    <h1 class="intro-title">RecipeFinder</h1>
+    <div class="intro-bar"></div>
+    <p class="intro-skip">click anywhere to skip</p>
+  </div>
 
   <!-- HEADER -->
-  <header>
-    <h1>RecipeFinder</h1>
-    <i><p>Search any dish and save your favorites</p></i>
+  <header class="site-header">
+    <button id="menuBtn" class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+      <span></span><span></span><span></span>
+    </button>
+
+    <a href="#home" id="siteTitle" class="site-title" title="Go to home">
+      <span class="logo">🍲</span>
+      <span class="title-text">RecipeFinder</span>
+    </a>
+
+    <a href="#favoritesSection" class="header-fav" aria-label="My Favorites" title="My Favorites">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3h12v18l-6-4-6 4z"/>
+      </svg>
+      <span id="favCount" class="fav-count hidden">0</span>
+    </a>
   </header>
+
+  <!-- SIDE NAVIGATION -->
+  <nav id="sidebar" class="sidebar" aria-label="Main menu">
+    <div class="sidebar-label">Menu</div>
+    <a href="#recipesSection" class="sidebar-link">Recipes</a>
+    <a href="#favoritesSection" class="sidebar-link">My Favorites</a>
+    <a href="#aboutSection" class="sidebar-link">About</a>
+  </nav>
+  <div id="overlay" class="overlay"></div>
 
   <main>
 
-    <!-- SEARCH SECTION -->
-    <section id="searchSection">
-      <input type="text" id="searchInput" placeholder="Search a recipe, e.g. Lasagna">
-      <button id="searchBtn">Search</button>
+    <!-- HOME / HERO (background is a real food photo loaded from the API) -->
+    <section id="home" class="home-wrap">
+      <div class="hero">
+        <div id="heroBg" class="hero-bg"></div>
+        <div class="hero-content">
+          <h2>Cook Something Delicious Today</h2>
+          <p>Search any dish, explore food categories and save your favorites.</p>
+          <a href="#recipesSection" class="btn">Browse Recipes</a>
+        </div>
+      </div>
     </section>
 
-    <!-- RESULTS SECTION -->
-    <section>
+    <!-- RECIPES: SEARCH + CATEGORIES + RESULTS -->
+    <section id="recipesSection" class="page-section">
       <h2>Recipes</h2>
-      <p id="message"></p>
-      <div id="results" class="grid"></div>
+
+      <div id="searchSection" class="search-bar">
+        <input type="text" id="searchInput" placeholder="Search a recipe, e.g. Lasagna">
+        <button id="searchBtn">Search</button>
+      </div>
+
+      <h3 class="sub-heading">Food Categories</h3>
+      <div id="categories" class="cat-grid"></div>
+
+      <div id="resultsArea" class="results-area">
+        <h3 id="resultsTitle" class="sub-heading">Recipes</h3>
+        <p id="message">Pick a category or search for a dish to get started.</p>
+        <div id="results" class="grid"></div>
+      </div>
     </section>
 
-    <!-- FAVORITES SECTION -->
-        <section>
-            <h2>My Favorites</h2>
-            <div id="favorites" class="grid"></div>
-        </section>
+    <!-- FAVORITES -->
+    <section id="favoritesSection" class="page-section">
+      <h2>My Favorites</h2>
+      <div id="favorites" class="grid"></div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="aboutSection" class="page-section about">
+      <h2>About</h2>
+      <p>RecipeFinder is a small project built with HTML, CSS and JavaScript. Search for any dish or browse food categories, open a recipe to see its ingredients and instructions, and save the ones you love to My Favorites.</p>
+      <p>Your favorites are stored in your own browser, so they will still be here next time you visit.</p>
+      <p>Recipe data comes from <a href="https://www.themealdb.com/" target="_blank" rel="noopener">TheMealDB</a>. Beverages come from its sister site, <a href="https://www.thecocktaildb.com/" target="_blank" rel="noopener">TheCocktailDB</a>.</p>
+    </section>
 
   </main>
 
   <!-- RECIPE DETAILS POPUP (MODAL) -->
   <div id="modal" class="modal hidden">
     <div class="modal-box">
-      <button id="closeModal">&times;</button>
+      <button id="closeModal" aria-label="Close">&times;</button>
       <div id="modalContent"></div>
     </div>
   </div>
